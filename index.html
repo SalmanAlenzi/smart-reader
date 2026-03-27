@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Smart Reader Pro</title>
+    <style>
+        :root {
+            /* الألوان الأساسية - وضع النهار */
+            --bg-color: #f2f2f7;
+            --card-bg: #ffffff;
+            --text-main: #1c1c1e;
+            --text-muted: #8e8e93;
+            --primary: #007aff; /* أزرق آبل الشهير */
+            --success: #34c759;
+            --danger: #ff3b30;
+            --border: #e5e5ea;
+        }
+
+        /* تفعيل الوضع الليلي تلقائياً */
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-color: #000000;
+                --card-bg: #1c1c1e;
+                --text-main: #ffffff;
+                --text-muted: #8e8e93;
+                --primary: #0a84ff;
+                --border: #38383a;
+            }
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            transition: all 0.3s ease;
+        }
+
+        .container { max-width: 500px; margin: 0 auto; }
+
+        header { margin-bottom: 30px; text-align: center; }
+        header h1 { font-size: 24px; font-weight: 700; margin-bottom: 5px; }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+            border: 1px solid var(--border);
+        }
+
+        .input-group { margin-bottom: 15px; }
+        label { font-size: 14px; font-weight: 600; display: block; margin-bottom: 8px; }
+        
+        input {
+            width: 100%; padding: 12px; border: 1px solid var(--border);
+            border-radius: 10px; background: var(--bg-color);
+            color: var(--text-main); box-sizing: border-box; font-size: 16px;
+        }
+
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+        .btn {
+            width: 100%; padding: 14px; border: none; border-radius: 12px;
+            font-size: 16px; font-weight: 600; cursor: pointer; transition: opacity 0.2s;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-success { background: var(--success); color: white; margin-top: 10px; }
+        .btn:active { opacity: 0.7; }
+
+        /* ستايل الكتب المضافة */
+        .book-item {
+            background: var(--card-bg);
+            border-radius: 18px;
+            padding: 18px;
+            margin-bottom: 15px;
+            border: 1px solid var(--border);
+            position: relative;
+        }
+
+        .book-title { font-size: 18px; font-weight: 700; margin: 0 0 5px 0; }
+        
+        .progress-container {
+            background: var(--border);
+            height: 10px;
+            border-radius: 5px;
+            margin: 15px 0;
+            overflow: hidden;
+        }
+        .progress-fill {
+            background: var(--primary);
+            height: 100%;
+            transition: width 0.4s ease;
+        }
+
+        .daily-task {
+            background: rgba(0, 122, 255, 0.1);
+            color: var(--primary);
+            padding: 12px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .delete-icon {
+            float: left; color: var(--danger); font-size: 13px;
+            cursor: pointer; background: none; border: none;
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>📚 كتبي</h1>
+        <p style="color: var(--text-muted);">خطة قراءتك اليومية</p>
+    </header>
+
+    <!-- إضافة كتاب -->
+    <div class="card">
+        <div class="input-group">
+            <input type="text" id="bookTitle" placeholder="اسم الكتاب الجديد...">
+        </div>
+        <div class="grid">
+            <input type="number" id="totalPages" placeholder="إجمالي الصفحات">
+            <input type="number" id="targetDays" placeholder="خلال كم يوم؟">
+        </div>
+        <button onclick="addBook()" class="btn btn-primary" style="margin-top: 15px;">إضافة الكتاب</button>
+    </div>
+
+    <!-- قائمة الكتب -->
+    <div id="booksList"></div>
+</div>
+
+<script>
+    let books = JSON.parse(localStorage.getItem('iosBooks')) || [];
+
+    function save() {
+        localStorage.setItem('iosBooks', JSON.stringify(books));
+        render();
+    }
+
+    function addBook() {
+        const title = document.getElementById('bookTitle').value;
+        const total = parseInt(document.getElementById('totalPages').value);
+        const days = parseInt(document.getElementById('targetDays').value);
+
+        if (!title || !total || !days) return alert("امسح الغبار عن الحقول الفارغة! 🧹");
+
+        books.push({
+            id: Date.now(),
+            title: title,
+            total: total,
+            days: days,
+            current: 0,
+            perDay: Math.ceil(total / days)
+        });
+
+        document.getElementById('bookTitle').value = '';
+        document.getElementById('totalPages').value = '';
+        document.getElementById('targetDays').value = '';
+        save();
+    }
+
+    function markDone(id) {
+        const book = books.find(b => b.id === id);
+        if (book.current < book.total) {
+            book.current = Math.min(book.current + book.perDay, book.total);
+            save();
+        }
+    }
+
+    function deleteBook(id) {
+        if(confirm("حذف الكتاب؟")) {
+            books = books.filter(b => b.id !== id);
+            save();
+        }
+    }
+
+    function render() {
+        const list = document.getElementById('booksList');
+        list.innerHTML = '';
+
+        books.forEach(book => {
+            const percent = Math.round((book.current / book.total) * 100);
+            const isDone = book.current >= book.total;
+            const start = book.current + 1;
+            const end = Math.min(book.current + book.perDay, book.total);
+
+            list.innerHTML += `
+                <div class="book-item">
+                    <button class="delete-icon" onclick="deleteBook(${book.id})">حذف</button>
+                    <h3 class="book-title">${book.title}</h3>
+                    <p style="font-size: 13px; color: var(--text-muted)">تم إنجاز ${percent}%</p>
+                    
+                    <div class="progress-container">
+                        <div class="progress-fill" style="width: ${percent}%"></div>
+                    </div>
+
+                    ${!isDone ? `
+                        <div class="daily-task">
+                            📖 قراءتك القادمة: من صفحة <b>${start}</b> إلى <b>${end}</b>
+                        </div>
+                        <button onclick="markDone(${book.id})" class="btn btn-success">تمت القراءة ✅</button>
+                    ` : `
+                        <div class="daily-task" style="background: rgba(52, 199, 89, 0.1); color: var(--success);">
+                            🏆 مبروك الختمة!
+                        </div>
+                    `}
+                </div>
+            `;
+        });
+    }
+
+    render();
+</script>
+
+</body>
+</html>
